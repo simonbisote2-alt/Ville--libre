@@ -56,3 +56,18 @@ jobs:
         with:
           name: ville-libre-google-play
           path: android/app/build/outputs/bundle/release/app-release.aab
+      # APK signé pour les autres boutiques (Palm Store...)
+      - name: APK signé
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          (cd android && ./gradlew assembleRelease)
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/cle.p12"
+          outils=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$outils/zipalign" -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk ville-libre.apk
+          "$outils/apksigner" sign --ks "$RUNNER_TEMP/cle.p12" --ks-key-alias upload --ks-pass env:KEYSTORE_PASS ville-libre.apk
+          rm "$RUNNER_TEMP/cle.p12"
+      - uses: actions/upload-artifact@v4
+        if: env.KEYSTORE_B64 != ''
+        with:
+          name: ville-libre-apk-signe
+          path: ville-libre.apk
