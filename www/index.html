@@ -14,9 +14,10 @@ button{position:fixed;width:72px;height:72px;border:0;border-radius:50%;backgrou
 <circle cx="50" cy="50" r="43" fill="none" stroke="#1a1a1a" stroke-width="11"/><circle cx="50" cy="50" r="48" fill="none" stroke="#fff8" stroke-width="1.5"/>
 <path d="M10 46H40M60 46H90M50 60V90" stroke="#999" stroke-width="8"/><circle cx="50" cy="50" r="13" fill="#333" stroke="#999" stroke-width="2"/><rect x="47" y="3" width="6" height="8" fill="#e63946"/></svg>
 <button id="D" aria-label="Freiner ou reculer" style="right:96px;bottom:24px">▼</button><button id="U" aria-label="Accélérer" style="right:14px;bottom:24px">▲</button>
-<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"./three.module.js","three/addons/":"./addons/"}}</script>
 <script type="module">
 import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const $=i=>document.getElementById(i),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(R.domElement);
 const S=new T.Scene(),C=new T.PerspectiveCamera(65,1,.1,500);S.background=new T.Color(0xf0a070);S.fog=new T.Fog(0xf0a070,60,220);
@@ -56,6 +57,14 @@ add(new T.CylinderGeometry(.48,.48,.36,20),0x111111,0,0,0,roue).rotation.z=Math.
 add(B(.45,.18,.1),0xfff2b0,a*.55,.95,-2.25,g);add(B(.45,.16,.1),0xff2222,a*.55,1.02,2.25,g);add(B(.22,.16,.3),0x111111,a*1.05,1.45,-.75,g)}
 add(B(1.1,.22,.08),0x222222,0,.78,-2.3,g);add(B(.6,.2,.06),0xf5f5f5,0,.75,2.3,g);S.add(g);return g}
 const me=car(0xc4202b);
+// Si www/voiture.glb existe, il remplace la voiture du joueur
+const TOURNER=Math.PI; // mettre 0 si la voiture roule à l'envers
+new GLTFLoader().load('./voiture.glb',gltf=>{const m=gltf.scene,boite=new T.Group();boite.add(m);
+let t=new T.Box3().setFromObject(m).getSize(new T.Vector3());if(t.x>t.z)m.rotation.y=Math.PI/2;
+let b=new T.Box3().setFromObject(m);t=b.getSize(new T.Vector3());const k=4.4/Math.max(t.x,t.z);m.scale.multiplyScalar(k);
+b=new T.Box3().setFromObject(m);const c=b.getCenter(new T.Vector3());m.position.x-=c.x;m.position.z-=c.z;m.position.y-=b.min.y;
+m.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});boite.rotation.y=TOURNER;
+me.children.forEach(o=>o.visible=false);me.add(boite)},undefined,()=>{});
 const traffic=Array.from({length:12},(_,i)=>{const along=i%2,line=((i%5)-2)*G,dir=i%4<2?1:-1;return{m:car(pick([0x2e6fd0,0xeeeeee,0x2f8f5b,0xf2b020])),along,line,dir,p:rnd(-EDGE,EDGE)}});
 const people=Array.from({length:60},()=>{const g=new T.Group();add(B(.5,.9,.3),pick([0x2b2d42,0x6b4c35]),0,.7,0,g);add(B(.65,.8,.4),pick([0xe63946,0x457b9d,0xf4a261,0x2a9d8f]),0,1.5,0,g);add(new T.SphereGeometry(.28,8,6),pick([0xc99572,0x8d5a3b,0xf1c9a5]),0,2.2,0,g);S.add(g);const[cx,cz]=pick(blocks);return{g,cx,cz,t:rnd(0,4)}});
 const coins=Array.from({length:20},()=>{const line=((Math.random()*7|0)-3)*G,p=rnd(-EDGE+10,EDGE-10),h=Math.random()<.5;const o=add(new T.CylinderGeometry(1,1,.2,16),0xffcc00,h?p:line,1.4,h?line:p);o.rotation.x=Math.PI/2;return o});
