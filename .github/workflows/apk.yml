@@ -18,8 +18,41 @@ jobs:
           node -e 'const b=require("fs").readFileSync("www/voiture.glb");const j=JSON.parse(b.slice(20,20+b.readUInt32LE(12)));console.log("taille",b.length,"requis",JSON.stringify(j.extensionsRequired||[]),"utilises",JSON.stringify(j.extensionsUsed||[]));console.log("noms",[...new Set((j.nodes||[]).map(n=>n.name))].join(" | "))'
       - run: npx cap add android
       - run: npx cap sync android
+      - run: bash scripts/icone.sh
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: ville-libre-test
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  # Fichier .aab signé pour Google Play (seulement si les deux secrets existent)
+  play:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install
+      - run: npm run prepare-web
+      - run: test -f www/voiture.glb || curl -fL -o www/voiture.glb https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb
+      - run: npx cap add android
+      - run: npx cap sync android
+      - run: bash scripts/icone.sh
+      - run: sed -i "s/versionCode 1$/versionCode $GITHUB_RUN_NUMBER/" android/app/build.gradle
+      - run: cd android && chmod +x gradlew && ./gradlew bundleRelease
+      - name: Signer
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/cle.p12"
+          jarsigner -keystore "$RUNNER_TEMP/cle.p12" -storetype PKCS12 -storepass:env KEYSTORE_PASS android/app/build/outputs/bundle/release/app-release.aab upload
+          rm "$RUNNER_TEMP/cle.p12"
+      - uses: actions/upload-artifact@v4
+        if: env.KEYSTORE_B64 != ''
+        with:
+          name: ville-libre-google-play
+          path: android/app/build/outputs/bundle/release/app-release.aab
