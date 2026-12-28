@@ -9,7 +9,8 @@ canvas{display:block}#hud{position:fixed;top:12px;left:14px;text-shadow:0 2px 5p
 button{position:fixed;width:72px;height:72px;border:0;border-radius:50%;background:#fff5;color:#fff;font-size:28px;touch-action:none}
 </style></head><body>
 <div id="hud"><div id="score">Pièces : 0 / 20</div><div id="kmh">0 km/h</div><div>Ramassez les pièces jaunes</div><div id="pts">Permis : 12 points</div><div id="feu"></div></div>
-<div id="msg" style="position:fixed;top:150px;left:16px;right:16px;text-align:center;font-size:22px;text-shadow:0 2px 6px #000;pointer-events:none"></div><canvas id="map" width="110" height="110"></canvas>
+<div id="msg" style="position:fixed;top:150px;left:16px;right:16px;text-align:center;font-size:22px;text-shadow:0 2px 6px #000;pointer-events:none"></div><div style="position:fixed;bottom:2px;left:0;right:0;text-align:center;font-size:10px;opacity:.7;pointer-events:none">Voiture « Car Concept » © Darmstadt Graphics Group, E. Chadwick, CC BY 4.0 (adaptée)</div>
+<canvas id="map" width="110" height="110"></canvas>
 <svg id="volant" viewBox="0 0 100 100" aria-label="Volant" style="position:fixed;left:14px;bottom:18px;width:160px;height:160px;touch-action:none">
 <circle cx="50" cy="50" r="43" fill="none" stroke="#1a1a1a" stroke-width="11"/><circle cx="50" cy="50" r="48" fill="none" stroke="#fff8" stroke-width="1.5"/>
 <path d="M10 46H40M60 46H90M50 60V90" stroke="#999" stroke-width="8"/><circle cx="50" cy="50" r="13" fill="#333" stroke="#999" stroke-width="2"/><rect x="47" y="3" width="6" height="8" fill="#e63946"/></svg>
@@ -63,7 +64,10 @@ new GLTFLoader().load('./voiture.glb',gltf=>{const m=gltf.scene,boite=new T.Grou
 let t=new T.Box3().setFromObject(m).getSize(new T.Vector3());if(t.x>t.z)m.rotation.y=Math.PI/2;
 let b=new T.Box3().setFromObject(m);t=b.getSize(new T.Vector3());const k=4.4/Math.max(t.x,t.z);m.scale.multiplyScalar(k);
 b=new T.Box3().setFromObject(m);const c=b.getCenter(new T.Vector3());m.position.x-=c.x;m.position.z-=c.z;m.position.y-=b.min.y;
-m.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});boite.rotation.y=TOURNER;
+const c2=document.createElement('canvas');c2.width=256;c2.height=128;const g2=c2.getContext('2d'),d=g2.createLinearGradient(0,0,0,128);
+d.addColorStop(0,'#5b88c4');d.addColorStop(.45,'#ffe2c4');d.addColorStop(.55,'#8a7a70');d.addColorStop(1,'#333333');g2.fillStyle=d;g2.fillRect(0,0,256,128);
+const tex=new T.CanvasTexture(c2);tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.SRGBColorSpace;const env=new T.PMREMGenerator(R).fromEquirectangular(tex).texture;
+m.traverse(o=>{if(/licen[sc]e|plate/i.test(o.name))o.visible=false;if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.envMap=env}});boite.rotation.y=TOURNER;
 me.children.forEach(o=>o.visible=false);me.add(boite)},undefined,()=>{});
 const traffic=Array.from({length:12},(_,i)=>{const along=i%2,line=((i%5)-2)*G,dir=i%4<2?1:-1;return{m:car(pick([0x2e6fd0,0xeeeeee,0x2f8f5b,0xf2b020])),along,line,dir,p:rnd(-EDGE,EDGE)}});
 const people=Array.from({length:60},()=>{const g=new T.Group();add(B(.5,.9,.3),pick([0x2b2d42,0x6b4c35]),0,.7,0,g);add(B(.65,.8,.4),pick([0xe63946,0x457b9d,0xf4a261,0x2a9d8f]),0,1.5,0,g);add(new T.SphereGeometry(.28,8,6),pick([0xc99572,0x8d5a3b,0xf1c9a5]),0,2.2,0,g);S.add(g);const[cx,cz]=pick(blocks);return{g,cx,cz,t:rnd(0,4)}});

@@ -11,6 +11,11 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm install
       - run: npm run prepare-web
+      # Modèle "Car Concept" (CC BY 4.0), sauf si www/voiture.glb a été ajouté à la main
+      - run: test -f www/voiture.glb || curl -fL -o www/voiture.glb https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb
+      - name: Vérifier le modèle
+        run: |
+          node -e 'const b=require("fs").readFileSync("www/voiture.glb");const j=JSON.parse(b.slice(20,20+b.readUInt32LE(12)));console.log("taille",b.length,"requis",JSON.stringify(j.extensionsRequired||[]),"utilises",JSON.stringify(j.extensionsUsed||[]));console.log("noms",[...new Set((j.nodes||[]).map(n=>n.name))].join(" | "))'
       - run: npx cap add android
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
