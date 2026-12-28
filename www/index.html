@@ -8,7 +8,8 @@ canvas{display:block}#hud{position:fixed;top:12px;left:14px;text-shadow:0 2px 5p
 #map{position:fixed;top:10px;right:10px;width:110px;height:110px;border-radius:50%;background:#1d2a33dd;border:3px solid #000a}#score{color:#8fe388;font-size:22px}
 button{position:fixed;width:72px;height:72px;border:0;border-radius:50%;background:#fff5;color:#fff;font-size:28px;touch-action:none}
 </style></head><body>
-<div id="hud"><div id="score">Pièces : 0 / 20</div><div id="kmh">0 km/h</div><div>Ramassez les pièces jaunes</div></div><canvas id="map" width="110" height="110"></canvas>
+<div id="hud"><div id="score">Pièces : 0 / 20</div><div id="kmh">0 km/h</div><div>Ramassez les pièces jaunes</div><div id="pts">Permis : 12 points</div><div id="feu"></div></div>
+<div id="msg" style="position:fixed;top:150px;left:16px;right:16px;text-align:center;font-size:22px;text-shadow:0 2px 6px #000;pointer-events:none"></div><canvas id="map" width="110" height="110"></canvas>
 <button id="L" aria-label="Gauche" style="left:14px;bottom:24px">◀</button><button id="Rt" aria-label="Droite" style="left:96px;bottom:24px">▶</button>
 <button id="D" aria-label="Freiner ou reculer" style="right:96px;bottom:24px">▼</button><button id="U" aria-label="Accélérer" style="right:14px;bottom:24px">▲</button>
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
@@ -45,13 +46,33 @@ const me=car(0xc4202b);
 const traffic=Array.from({length:12},(_,i)=>{const along=i%2,line=((i%5)-2)*G,dir=i%4<2?1:-1;return{m:car(pick([0x2e6fd0,0xeeeeee,0x2f8f5b,0xf2b020])),along,line,dir,p:rnd(-EDGE,EDGE)}});
 const people=Array.from({length:60},()=>{const g=new T.Group();add(B(.5,.9,.3),pick([0x2b2d42,0x6b4c35]),0,.7,0,g);add(B(.65,.8,.4),pick([0xe63946,0x457b9d,0xf4a261,0x2a9d8f]),0,1.5,0,g);add(new T.SphereGeometry(.28,8,6),pick([0xc99572,0x8d5a3b,0xf1c9a5]),0,2.2,0,g);S.add(g);const[cx,cz]=pick(blocks);return{g,cx,cz,t:rnd(0,4)}});
 const coins=Array.from({length:20},()=>{const line=((Math.random()*7|0)-3)*G,p=rnd(-EDGE+10,EDGE-10),h=Math.random()<.5;const o=add(new T.CylinderGeometry(1,1,.2,16),0xffcc00,h?p:line,1.4,h?line:p);o.rotation.x=Math.PI/2;return o});
+// Code de la route : feux, limite à 50 km/h, conduite à droite
+const lamps=[0,1].map(()=>new T.MeshBasicMaterial({color:0x22cc55,toneMapped:false}));
+for(let i=-N+1;i<N;i++)for(let j=-N+1;j<N;j++){const cx=i*G,cz=j*G;
+for(const[px,pz,axe]of[[-6.5,-6.5,0],[6.5,6.5,0],[-6.5,6.5,1],[6.5,-6.5,1]]){add(new T.CylinderGeometry(.12,.12,4),0x222222,cx+px,2,cz+pz);const l=new T.Mesh(new T.SphereGeometry(.55,10,8),lamps[axe]);l.position.set(cx+px,4.3,cz+pz);S.add(l)}
+for(let k=-4;k<=4;k+=2)for(const e of[-7.5,7.5]){add(B(1,.03,2),0xeeeeee,cx+k,.03,cz+e);add(B(2,.03,1),0xeeeeee,cx+e,.03,cz+k)}}
+// axe 0 : rues nord-sud, axe 1 : rues est-ouest
+const feu=(axe,t)=>{const s=(t+(axe?8:0))%16;return s<6?'vert':s<8?'orange':'rouge'},teinte={vert:0x22cc55,orange:0xffaa00,rouge:0xff2222};
+let points=12,clock=0,fast=0,wrong=0,inside=false,msgEnd=0;
+function faute(n,texte){points=Math.max(0,points-n);$('pts').textContent=`Permis : ${points} points`;$('msg').textContent=`${texte} (−${n})`;msgEnd=clock+2.5;beep(200,.4);
+if(!points){$('msg').textContent='Permis retiré ! Il est rendu avec 12 points.';msgEnd=clock+4;points=12;x=3;z=20;h=0;v=0;inside=false;$('pts').textContent='Permis : 12 points'}}
+function code(dt){clock+=dt;lamps.forEach((m,a)=>m.color.set(teinte[feu(a,clock)]));if(clock>msgEnd)$('msg').textContent='';
+const axe=Math.abs(Math.sin(h))>.707?1:0,dir=Math.sign(axe?-Math.sin(h):-Math.cos(h))*(v<0?-1:1);
+const along=axe?x:z,across=axe?z:x,line=Math.round(across/G)*G,cross=Math.round(along/G)*G;
+const onRoad=Math.abs(across-line)<6&&Math.abs(line)<N*G,atX=onRoad&&Math.abs(along-cross)<6&&Math.abs(cross)<N*G;
+if(atX&&!inside&&Math.abs(v)>1&&feu(axe,clock)==='rouge')faute(4,'Feu rouge grillé !');inside=atX;
+fast=Math.abs(v)*3.6>55?fast+dt:0;if(fast>1.5){faute(1,'Trop vite : limite 50 km/h');fast=-3}
+const side=(across-line)*(axe?dir:-dir);
+wrong=onRoad&&!atX&&Math.abs(v)>3&&side<-.8?wrong+dt:0;if(wrong>2){faute(2,'Roulez à droite !');wrong=-2}
+const next=(Math.floor(along*dir/G)+1)*G-along*dir;
+$('feu').textContent=onRoad&&next<25&&next>6?`Feu : ${feu(axe,clock)}`:'Limite : 50 km/h'}
 let ac,osc,gain,master;
 function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();osc=ac.createOscillator();osc.type='sawtooth';const f=ac.createBiquadFilter();f.frequency.value=400;gain=ac.createGain();gain.gain.value=0;osc.connect(f).connect(gain).connect(ac.destination);osc.start();master=ac.destination}ac.resume()}
 function beep(f,d=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(master);o.start();o.stop(t+d)}
 const held={},keys={ArrowLeft:'L',ArrowRight:'Rt',ArrowUp:'U',ArrowDown:'D'};
 for(const id of['L','Rt','U','D']){const b=$(id);b.onpointerdown=e=>{e.preventDefault();audio();b.setPointerCapture(e.pointerId);held[id]=1};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>held[id]=0}
 onkeydown=e=>{if(keys[e.key]){audio();held[keys[e.key]]=1}};onkeyup=e=>{if(keys[e.key])held[keys[e.key]]=0};onblur=()=>{for(const k in held)held[k]=0};
-let x=0,z=20,h=0,v=0,got=0,time=0,hit=0;
+let x=3,z=20,h=0,v=0,got=0,time=0,hit=0;
 const inBlock=(a,b)=>blocks.some(([cx,cz])=>Math.abs(a-cx)<15&&Math.abs(b-cz)<15);
 const mp=$('map').getContext('2d');
 let last=performance.now();
@@ -62,9 +83,11 @@ const nx=x-Math.sin(h)*v*dt,nz=z-Math.cos(h)*v*dt;
 if(inBlock(nx,nz)||Math.abs(nx)>EDGE-2||Math.abs(nz)>EDGE-2){if(Math.abs(v)>4&&hit<0){beep(80,.3);hit=.5}v*=-.3}else{x=nx;z=nz}
 me.position.set(x,0,z);me.rotation.y=h;sun.position.set(x-30,40,z+20);sun.target.position.set(x,0,z);
 for(const c of traffic){const px=c.along?c.p:c.line-c.dir*3,pz=c.along?c.line+c.dir*3:c.p,d=Math.hypot(px-x,pz-z),ahead=((c.along?x-px:z-pz)*c.dir)>0;
-if(!(d<7&&ahead))c.p+=c.dir*9*dt;if(c.p>EDGE-4)c.p=-EDGE+4;if(c.p<-EDGE+4)c.p=EDGE-4;
+const dist=(Math.floor(c.p*c.dir/G)+1)*G-c.p*c.dir,stop=dist>6.5&&dist<9.5&&feu(c.along,clock)!=='vert';
+if(!(d<7&&ahead)&&!stop)c.p+=c.dir*9*dt;if(c.p>EDGE-4)c.p=-EDGE+4;if(c.p<-EDGE+4)c.p=EDGE-4;
 c.m.position.set(px,0,pz);c.m.rotation.y=c.along?-c.dir*Math.PI/2:(c.dir>0?Math.PI:0);
 if(d<2.8){if(hit<0){beep(140,.2);hit=.5}const k=(2.8-d)/(d||1);const ax=x+(x-px)*k,az=z+(z-pz)*k;if(!inBlock(ax,az)){x=ax;z=az}v*=.5}}
+code(dt);
 for(const p of people){p.t=(p.t+dt*.07)%4;const s=p.t|0,f=(p.t-s)*26-13;p.g.position.set(p.cx+[f,13,-f,-13][s],.25,p.cz+[-13,f,13,-f][s]);p.g.rotation.y=-s*Math.PI/2}
 for(const o of coins){if(!o.visible)continue;o.rotation.z+=dt*3;if(Math.hypot(o.position.x-x,o.position.z-z)<2.6){o.visible=false;got++;beep(990);$('score').textContent=got<20?`Pièces : ${got} / 20`:`Gagné en ${time.toFixed(0)} s !`}}
 if(ac){osc.frequency.setTargetAtTime(45+Math.abs(v)*4,ac.currentTime,.05);gain.gain.setTargetAtTime(.06,ac.currentTime,.1)}
