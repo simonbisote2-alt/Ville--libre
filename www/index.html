@@ -6,13 +6,13 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:600 17px system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 canvas{display:block}#hud{position:fixed;top:12px;left:14px;text-shadow:0 2px 5px #000;pointer-events:none}
 #map{position:fixed;top:10px;right:10px;width:110px;height:110px;border-radius:50%;background:#1d2a33dd;border:3px solid #000a}#score{color:#8fe388;font-size:22px}
-button{position:fixed;width:72px;height:72px;border:0;border-radius:50%;background:#fff5;color:#fff;font-size:28px;touch-action:none}
+button{position:fixed;width:72px;height:72px;border:0;border-radius:50%;background:#000a;border:2px solid #fffc;box-sizing:border-box;color:#fff;font-size:28px;touch-action:none}
 </style></head><body>
 <div id="hud"><div id="score">Pièces : 0 / 20</div><div id="kmh">0 km/h</div><div>Ramassez les pièces jaunes</div><div id="pts">Permis : 12 points</div><div id="feu"></div></div>
 <div id="msg" style="position:fixed;top:150px;left:16px;right:16px;text-align:center;font-size:22px;text-shadow:0 2px 6px #000;pointer-events:none"></div><div style="position:fixed;bottom:2px;left:0;right:0;text-align:center;font-size:10px;opacity:.7;pointer-events:none">Voiture « Car Concept » © Darmstadt Graphics Group, E. Chadwick, CC BY 4.0 (adaptée)</div>
 <canvas id="map" width="110" height="110"></canvas>
 <svg id="volant" viewBox="0 0 100 100" aria-label="Volant" style="position:fixed;left:14px;bottom:18px;width:160px;height:160px;touch-action:none">
-<circle cx="50" cy="50" r="43" fill="none" stroke="#1a1a1a" stroke-width="11"/><circle cx="50" cy="50" r="48" fill="none" stroke="#fff8" stroke-width="1.5"/>
+<circle cx="50" cy="50" r="43" fill="none" stroke="#6b4a32" stroke-width="11"/><circle cx="50" cy="50" r="48" fill="none" stroke="#fff8" stroke-width="1.5"/>
 <path d="M10 46H40M60 46H90M50 60V90" stroke="#999" stroke-width="8"/><circle cx="50" cy="50" r="13" fill="#333" stroke="#999" stroke-width="2"/><rect x="47" y="3" width="6" height="8" fill="#e63946"/></svg>
 <button id="D" aria-label="Freiner ou reculer" style="right:96px;bottom:24px">▼</button><button id="U" aria-label="Accélérer" style="right:14px;bottom:24px">▲</button>
 <script type="importmap">{"imports":{"three":"./three.module.js","three/addons/":"./addons/"}}</script>
@@ -24,26 +24,34 @@ const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePix
 const S=new T.Scene(),C=new T.PerspectiveCamera(65,1,.1,500);S.background=new T.Color(0xf0a070);S.fog=new T.Fog(0xf0a070,60,220);
 const fit=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};addEventListener('resize',fit);fit();
 const sun=new T.DirectionalLight(0xffc090,2);sun.position.set(-30,40,20);S.add(sun.target);
-R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.2;
 sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,far:150});
 const sky=document.createElement('canvas');sky.width=2;sky.height=256;const sg=sky.getContext('2d'),gr=sg.createLinearGradient(0,0,0,256);
 gr.addColorStop(0,'#3d6fb5');gr.addColorStop(.3,'#8fb4da');gr.addColorStop(.52,'#f6b98a');gr.addColorStop(1,'#f6b98a');sg.fillStyle=gr;sg.fillRect(0,0,2,256);
 S.background=new T.CanvasTexture(sky);S.background.colorSpace=T.SRGBColorSpace;S.fog.color.set(0xf6b98a);
-S.add(sun,new T.HemisphereLight(0xbfd4ff,0x554433,1.5));
+S.add(sun,new T.HemisphereLight(0xcfe0ff,0x8a7a6a,1.7));
+const toile=(w,ht,dessin,rx=1,ry=1)=>{const c=document.createElement('canvas');c.width=w;c.height=ht;dessin(c.getContext('2d'));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=8;return t};
+const reflet=toile(256,128,g=>{const d=g.createLinearGradient(0,0,0,128);d.addColorStop(0,'#6d9ad0');d.addColorStop(.48,'#ffe6cc');d.addColorStop(.56,'#a2968a');d.addColorStop(1,'#6a625a');g.fillStyle=d;g.fillRect(0,0,256,128)});
+reflet.mapping=T.EquirectangularReflectionMapping;S.environment=new T.PMREMGenerator(R).fromEquirectangular(reflet).texture;
 const mats={},M=c=>mats[c]??=new T.MeshStandardMaterial({color:c,roughness:.85});
 const add=(g,c,x,y,z,p=S)=>{const o=new T.Mesh(g,M(c));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o},B=(a,b,c)=>new T.BoxGeometry(a,b,c);
 function facade(color,hh){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,64,64);
 for(let a=0;a<4;a++)for(let b=0;b<4;b++){g.fillStyle=Math.random()<.2?'#ffd98a':'#2b4258';g.fillRect(a*16+3,b*16+3,10,11)}
 const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(2,Math.max(1,Math.round(hh/10)));return new T.MeshStandardMaterial({map:t,roughness:.6,metalness:.1})}
 const G=40,N=3,EDGE=N*G+6;
-add(B(400,.2,400),0x34363b,0,-.1,0);
+const grain=(base,var_,n)=>g=>{g.fillStyle=`rgb(${base},${base},${base})`;g.fillRect(0,0,256,256);for(let i=0;i<n;i++){const v=base+rnd(-var_,var_)|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(rnd(0,256),rnd(0,256),2,2)}};
+add(B(400,.2,400),0x34363b,0,-.1,0).material=new T.MeshStandardMaterial({map:toile(256,256,grain(82,28,9000),60,60),roughness:.9});
+const trottoir=new T.MeshStandardMaterial({map:toile(256,256,g=>{grain(188,14,3000)(g);g.strokeStyle='#8d877d';g.lineWidth=2;for(let i=0;i<=256;i+=32){g.strokeRect(i,0,32,256);g.strokeRect(0,i,256,32)}},4,4),roughness:.95});
 const blocks=[];
-for(let i=-N;i<N;i++)for(let j=-N;j<N;j++){const cx=i*G+G/2,cz=j*G+G/2;add(B(28,.3,28),0xb5ada0,cx,.1,cz);blocks.push([cx,cz]);
+for(let i=-N;i<N;i++)for(let j=-N;j<N;j++){const cx=i*G+G/2,cz=j*G+G/2;add(B(28,.3,28),0xb5ada0,cx,.1,cz).material=trottoir;blocks.push([cx,cz]);
 if(Math.random()<.15){add(B(24,.1,24),0x5f8f45,cx,.3,cz);for(let k=0;k<7;k++){const x=cx+rnd(-9,9),z=cz+rnd(-9,9);add(new T.CylinderGeometry(.2,.3,2),0x7a4f30,x,1.2,z);add(new T.IcosahedronGeometry(1.8,0),0x3f7a3a,x,3,z)}continue}
 const h=rnd(8,30);add(B(22,h,22),0x888888,cx,h/2,cz).material=facade(pick(['#c9785c','#7fa3b5','#d8c08c','#8d86a8','#b9b4aa']),h);add(B(23,.8,23),0x555555,cx,h+.4,cz);
 for(const[px,pz]of[[-12.6,-12.6],[12.6,12.6]]){add(new T.CylinderGeometry(.2,.35,7,7),0x8a6a45,cx+px,3.5,cz+pz);for(let k=0;k<6;k++){const l=add(B(3,.1,.7),0x3f8a3f,cx+px+Math.cos(k*1.047)*1.4,6.9,cz+pz+Math.sin(k*1.047)*1.4);l.rotation.set(0,-k*1.047,-.3,'YXZ')}}}
 for(let i=-N;i<=N;i++)for(let k=-EDGE;k<EDGE;k+=8){add(B(.25,.02,3),0xffe08a,i*G,.02,k);add(B(3,.02,.25),0xffe08a,k,.02,i*G)}
 for(const a of[-EDGE-1,EDGE+1]){add(B(2,2,EDGE*2+4),0x777777,a,1,0);add(B(EDGE*2+4,2,2),0x777777,0,1,a)}
+for(let i=-N+1;i<N;i++)for(let k=-EDGE+16;k<EDGE;k+=G){for(const[px,pz,dx,dz]of[[i*G+6.8,k,-1,0],[k,i*G-6.8,0,1]]){add(new T.CylinderGeometry(.09,.14,6,8),0x3a3f45,px,3,pz);add(B(dx?1.6:.14,.12,dz?1.6:.14),0x3a3f45,px+dx*.8,6,pz+dz*.8);add(new T.SphereGeometry(.28,8,6),0xfff0c0,px+dx*1.6,5.85,pz+dz*1.6)}}
+const nuage=new T.MeshBasicMaterial({color:0xfff3e8,transparent:true,opacity:.75,fog:false});
+for(let i=0;i<14;i++){const a=i*.45+rnd(0,.3),cx=Math.cos(a)*260,cz=Math.sin(a)*260,cy=rnd(55,95);for(let k=0;k<5;k++){const n=new T.Mesh(new T.SphereGeometry(rnd(7,13),10,8),nuage);n.position.set(cx+k*9-18,cy+rnd(-2,2),cz);n.scale.y=.4;S.add(n)}}
 function forme(pts,large,mat,p){const s=new T.Shape();s.moveTo(...pts[0]);for(const q of pts.slice(1))q.length>2?s.quadraticCurveTo(...q):s.lineTo(...q);
 const g=new T.ExtrudeGeometry(s,{depth:large,bevelThickness:.12,bevelSize:.1,bevelSegments:3,curveSegments:10});g.rotateY(Math.PI/2);g.translate(-large/2,0,0);
 const o=new T.Mesh(g,mat);o.castShadow=o.receiveShadow=true;p.add(o);return o}
@@ -70,7 +78,11 @@ const tex=new T.CanvasTexture(c2);tex.mapping=T.EquirectangularReflectionMapping
 m.traverse(o=>{if(/licen[sc]e|plate/i.test(o.name))o.visible=false;if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.envMap=env}});boite.rotation.y=TOURNER;
 me.children.forEach(o=>o.visible=false);me.add(boite)},undefined,()=>{});
 const traffic=Array.from({length:12},(_,i)=>{const along=i%2,line=((i%5)-2)*G,dir=i%4<2?1:-1;return{m:car(pick([0x2e6fd0,0xeeeeee,0x2f8f5b,0xf2b020])),along,line,dir,p:rnd(-EDGE,EDGE)}});
-const people=Array.from({length:60},()=>{const g=new T.Group();add(B(.5,.9,.3),pick([0x2b2d42,0x6b4c35]),0,.7,0,g);add(B(.65,.8,.4),pick([0xe63946,0x457b9d,0xf4a261,0x2a9d8f]),0,1.5,0,g);add(new T.SphereGeometry(.28,8,6),pick([0xc99572,0x8d5a3b,0xf1c9a5]),0,2.2,0,g);S.add(g);const[cx,cz]=pick(blocks);return{g,cx,cz,t:rnd(0,4)}});
+const people=Array.from({length:60},()=>{const g=new T.Group(),haut=pick([0xe63946,0x457b9d,0xf4a261,0x2a9d8f,0xeeeeee]),bas=pick([0x2b2d42,0x6b4c35,0x34507a]),peau=pick([0xc99572,0x8d5a3b,0x5a3a28,0xf1c9a5]);
+const membre=(x,y,r,l,c)=>{const m=new T.Group();m.position.set(x,y,0);add(new T.CapsuleGeometry(r,l,4,8),c,0,-l/2-r,0,m);g.add(m);return m};
+const jambes=[-.16,.16].map(x=>membre(x,.95,.13,.65,bas)),bras=[-.42,.42].map(x=>membre(x,1.75,.09,.55,haut));
+add(new T.CapsuleGeometry(.27,.45,4,10),haut,0,1.4,0,g);add(new T.SphereGeometry(.24,12,10),peau,0,2.12,0,g);add(new T.SphereGeometry(.26,12,6,0,Math.PI*2,0,Math.PI/2.2),0x1c1410,0,2.14,.02,g);
+g.scale.setScalar(.9);S.add(g);const[cx,cz]=pick(blocks);return{g,cx,cz,t:rnd(0,4),jambes,bras}});
 const coins=Array.from({length:20},()=>{const line=((Math.random()*7|0)-3)*G,p=rnd(-EDGE+10,EDGE-10),h=Math.random()<.5;const o=add(new T.CylinderGeometry(1,1,.2,16),0xffcc00,h?p:line,1.4,h?line:p);o.rotation.x=Math.PI/2;return o});
 // Code de la route : feux, limite à 50 km/h, conduite à droite
 const lamps=[0,1].map(()=>new T.MeshBasicMaterial({color:0x22cc55,toneMapped:false}));
@@ -121,7 +133,7 @@ if(!(d<7&&ahead)&&!stop)c.p+=c.dir*9*dt;if(c.p>EDGE-4)c.p=-EDGE+4;if(c.p<-EDGE+4
 c.m.position.set(px,0,pz);c.m.rotation.y=c.along?-c.dir*Math.PI/2:(c.dir>0?Math.PI:0);
 if(d<2.8){if(hit<0){beep(140,.2);hit=.5}const k=(2.8-d)/(d||1);const ax=x+(x-px)*k,az=z+(z-pz)*k;if(!inBlock(ax,az)){x=ax;z=az}v*=.5}}
 code(dt);
-for(const p of people){p.t=(p.t+dt*.07)%4;const s=p.t|0,f=(p.t-s)*26-13;p.g.position.set(p.cx+[f,13,-f,-13][s],.25,p.cz+[-13,f,13,-f][s]);p.g.rotation.y=-s*Math.PI/2}
+for(const p of people){p.t=(p.t+dt*.07)%4;const pas=Math.sin(clock*7+p.cx)*.55;p.jambes[0].rotation.x=p.bras[1].rotation.x=pas;p.jambes[1].rotation.x=p.bras[0].rotation.x=-pas;const s=p.t|0,f=(p.t-s)*26-13;p.g.position.set(p.cx+[f,13,-f,-13][s],.25,p.cz+[-13,f,13,-f][s]);p.g.rotation.y=-s*Math.PI/2}
 for(const o of coins){if(!o.visible)continue;o.rotation.z+=dt*3;if(Math.hypot(o.position.x-x,o.position.z-z)<2.6){o.visible=false;got++;beep(990);$('score').textContent=got<20?`Pièces : ${got} / 20`:`Gagné en ${time.toFixed(0)} s !`}}
 if(ac){osc.frequency.setTargetAtTime(45+Math.abs(v)*4,ac.currentTime,.05);gain.gain.setTargetAtTime(.06,ac.currentTime,.1)}
 $('kmh').textContent=Math.round(Math.abs(v)*3.6)+' km/h';
