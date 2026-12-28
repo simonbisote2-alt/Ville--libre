@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Ville Libre</title>
+<meta name="claude:search" content="Jeu 3D de conduite libre dans une petite ville au bord du soir : immeubles, piétons, circulation et pièces à ramasser. Se joue au doigt ou au clavier.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:600 17px system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+canvas{display:block}#hud{position:fixed;top:12px;left:14px;text-shadow:0 2px 5px #000;pointer-events:none}
+#map{position:fixed;top:10px;right:10px;width:110px;height:110px;border-radius:50%;background:#1d2a33dd;border:3px solid #000a}#score{color:#8fe388;font-size:22px}
+button{position:fixed;width:72px;height:72px;border:0;border-radius:50%;background:#fff5;color:#fff;font-size:28px;touch-action:none}
+</style></head><body>
+<div id="hud"><div id="score">Pièces : 0 / 20</div><div id="kmh">0 km/h</div><div>Ramassez les pièces jaunes</div></div><canvas id="map" width="110" height="110"></canvas>
+<button id="L" aria-label="Gauche" style="left:14px;bottom:24px">◀</button><button id="Rt" aria-label="Droite" style="left:96px;bottom:24px">▶</button>
+<button id="D" aria-label="Freiner ou reculer" style="right:96px;bottom:24px">▼</button><button id="U" aria-label="Accélérer" style="right:14px;bottom:24px">▲</button>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script type="module">
+import * as T from 'three';
+const $=i=>document.getElementById(i),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(R.domElement);
+const S=new T.Scene(),C=new T.PerspectiveCamera(65,1,.1,500);S.background=new T.Color(0xf0a070);S.fog=new T.Fog(0xf0a070,60,220);
+const fit=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};addEventListener('resize',fit);fit();
+const sun=new T.DirectionalLight(0xffc090,2);sun.position.set(-30,40,20);S.add(sun.target);
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
+sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,far:150});
+const sky=document.createElement('canvas');sky.width=2;sky.height=256;const sg=sky.getContext('2d'),gr=sg.createLinearGradient(0,0,0,256);
+gr.addColorStop(0,'#3d6fb5');gr.addColorStop(.3,'#8fb4da');gr.addColorStop(.52,'#f6b98a');gr.addColorStop(1,'#f6b98a');sg.fillStyle=gr;sg.fillRect(0,0,2,256);
+S.background=new T.CanvasTexture(sky);S.background.colorSpace=T.SRGBColorSpace;S.fog.color.set(0xf6b98a);
+S.add(sun,new T.HemisphereLight(0xbfd4ff,0x554433,1.5));
+const mats={},M=c=>mats[c]??=new T.MeshStandardMaterial({color:c,roughness:.85});
+const add=(g,c,x,y,z,p=S)=>{const o=new T.Mesh(g,M(c));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o},B=(a,b,c)=>new T.BoxGeometry(a,b,c);
+function facade(color,hh){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,64,64);
+for(let a=0;a<4;a++)for(let b=0;b<4;b++){g.fillStyle=Math.random()<.2?'#ffd98a':'#2b4258';g.fillRect(a*16+3,b*16+3,10,11)}
+const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(2,Math.max(1,Math.round(hh/10)));return new T.MeshStandardMaterial({map:t,roughness:.6,metalness:.1})}
+const G=40,N=3,EDGE=N*G+6;
+add(B(400,.2,400),0x34363b,0,-.1,0);
+const blocks=[];
+for(let i=-N;i<N;i++)for(let j=-N;j<N;j++){const cx=i*G+G/2,cz=j*G+G/2;add(B(28,.3,28),0xb5ada0,cx,.1,cz);blocks.push([cx,cz]);
+if(Math.random()<.15){add(B(24,.1,24),0x5f8f45,cx,.3,cz);for(let k=0;k<7;k++){const x=cx+rnd(-9,9),z=cz+rnd(-9,9);add(new T.CylinderGeometry(.2,.3,2),0x7a4f30,x,1.2,z);add(new T.IcosahedronGeometry(1.8,0),0x3f7a3a,x,3,z)}continue}
+const h=rnd(8,30);add(B(22,h,22),0x888888,cx,h/2,cz).material=facade(pick(['#c9785c','#7fa3b5','#d8c08c','#8d86a8','#b9b4aa']),h);add(B(23,.8,23),0x555555,cx,h+.4,cz);
+for(const[px,pz]of[[-12.6,-12.6],[12.6,12.6]]){add(new T.CylinderGeometry(.2,.35,7,7),0x8a6a45,cx+px,3.5,cz+pz);for(let k=0;k<6;k++){const l=add(B(3,.1,.7),0x3f8a3f,cx+px+Math.cos(k*1.047)*1.4,6.9,cz+pz+Math.sin(k*1.047)*1.4);l.rotation.set(0,-k*1.047,-.3,'YXZ')}}}
+for(let i=-N;i<=N;i++)for(let k=-EDGE;k<EDGE;k+=8){add(B(.25,.02,3),0xffe08a,i*G,.02,k);add(B(3,.02,.25),0xffe08a,k,.02,i*G)}
+for(const a of[-EDGE-1,EDGE+1]){add(B(2,2,EDGE*2+4),0x777777,a,1,0);add(B(EDGE*2+4,2,2),0x777777,0,1,a)}
+function car(color){const g=new T.Group();add(B(2,.6,4),color,0,.8,0,g);add(B(1.8,.7,2),color,0,1.4,.2,g);add(B(1.82,.4,1.7),0x223344,0,1.5,.2,g);
+for(const a of[-1,1]){for(const b of[-1.3,1.3])add(new T.CylinderGeometry(.45,.45,.35,12),0x151515,a,.45,b,g).rotation.z=Math.PI/2;add(B(.4,.2,.1),0xfff2b0,a*.6,.85,-2,g);add(B(.4,.2,.1),0xff3322,a*.6,.85,2,g)}S.add(g);return g}
+const me=car(0xc4202b);
+const traffic=Array.from({length:12},(_,i)=>{const along=i%2,line=((i%5)-2)*G,dir=i%4<2?1:-1;return{m:car(pick([0x2e6fd0,0xeeeeee,0x2f8f5b,0xf2b020])),along,line,dir,p:rnd(-EDGE,EDGE)}});
+const people=Array.from({length:60},()=>{const g=new T.Group();add(B(.5,.9,.3),pick([0x2b2d42,0x6b4c35]),0,.7,0,g);add(B(.65,.8,.4),pick([0xe63946,0x457b9d,0xf4a261,0x2a9d8f]),0,1.5,0,g);add(new T.SphereGeometry(.28,8,6),pick([0xc99572,0x8d5a3b,0xf1c9a5]),0,2.2,0,g);S.add(g);const[cx,cz]=pick(blocks);return{g,cx,cz,t:rnd(0,4)}});
+const coins=Array.from({length:20},()=>{const line=((Math.random()*7|0)-3)*G,p=rnd(-EDGE+10,EDGE-10),h=Math.random()<.5;const o=add(new T.CylinderGeometry(1,1,.2,16),0xffcc00,h?p:line,1.4,h?line:p);o.rotation.x=Math.PI/2;return o});
+let ac,osc,gain,master;
+function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();osc=ac.createOscillator();osc.type='sawtooth';const f=ac.createBiquadFilter();f.frequency.value=400;gain=ac.createGain();gain.gain.value=0;osc.connect(f).connect(gain).connect(ac.destination);osc.start();master=ac.destination}ac.resume()}
+function beep(f,d=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(master);o.start();o.stop(t+d)}
+const held={},keys={ArrowLeft:'L',ArrowRight:'Rt',ArrowUp:'U',ArrowDown:'D'};
+for(const id of['L','Rt','U','D']){const b=$(id);b.onpointerdown=e=>{e.preventDefault();audio();b.setPointerCapture(e.pointerId);held[id]=1};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>held[id]=0}
+onkeydown=e=>{if(keys[e.key]){audio();held[keys[e.key]]=1}};onkeyup=e=>{if(keys[e.key])held[keys[e.key]]=0};onblur=()=>{for(const k in held)held[k]=0};
+let x=0,z=20,h=0,v=0,got=0,time=0,hit=0;
+const inBlock=(a,b)=>blocks.some(([cx,cz])=>Math.abs(a-cx)<15&&Math.abs(b-cz)<15);
+const mp=$('map').getContext('2d');
+let last=performance.now();
+R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;time+=dt;hit-=dt;
+v+=(held.U?16:0)*dt-(held.D?20:0)*dt;v*=1-dt*(held.U||held.D?.3:1.2);v=T.MathUtils.clamp(v,-8,28);
+h+=((held.L?1:0)-(held.Rt?1:0))*2*dt*T.MathUtils.clamp(v/8,-1,1);
+const nx=x-Math.sin(h)*v*dt,nz=z-Math.cos(h)*v*dt;
+if(inBlock(nx,nz)||Math.abs(nx)>EDGE-2||Math.abs(nz)>EDGE-2){if(Math.abs(v)>4&&hit<0){beep(80,.3);hit=.5}v*=-.3}else{x=nx;z=nz}
+me.position.set(x,0,z);me.rotation.y=h;sun.position.set(x-30,40,z+20);sun.target.position.set(x,0,z);
+for(const c of traffic){const px=c.along?c.p:c.line-c.dir*3,pz=c.along?c.line+c.dir*3:c.p,d=Math.hypot(px-x,pz-z),ahead=((c.along?x-px:z-pz)*c.dir)>0;
+if(!(d<7&&ahead))c.p+=c.dir*9*dt;if(c.p>EDGE-4)c.p=-EDGE+4;if(c.p<-EDGE+4)c.p=EDGE-4;
+c.m.position.set(px,0,pz);c.m.rotation.y=c.along?-c.dir*Math.PI/2:(c.dir>0?Math.PI:0);
+if(d<2.8){if(hit<0){beep(140,.2);hit=.5}const k=(2.8-d)/(d||1);const ax=x+(x-px)*k,az=z+(z-pz)*k;if(!inBlock(ax,az)){x=ax;z=az}v*=.5}}
+for(const p of people){p.t=(p.t+dt*.07)%4;const s=p.t|0,f=(p.t-s)*26-13;p.g.position.set(p.cx+[f,13,-f,-13][s],.25,p.cz+[-13,f,13,-f][s]);p.g.rotation.y=-s*Math.PI/2}
+for(const o of coins){if(!o.visible)continue;o.rotation.z+=dt*3;if(Math.hypot(o.position.x-x,o.position.z-z)<2.6){o.visible=false;got++;beep(990);$('score').textContent=got<20?`Pièces : ${got} / 20`:`Gagné en ${time.toFixed(0)} s !`}}
+if(ac){osc.frequency.setTargetAtTime(45+Math.abs(v)*4,ac.currentTime,.05);gain.gain.setTargetAtTime(.06,ac.currentTime,.1)}
+$('kmh').textContent=Math.round(Math.abs(v)*3.6)+' km/h';
+const s=a=>55+a*50/EDGE;mp.clearRect(0,0,110,110);mp.fillStyle='#fc0';coins.forEach(o=>o.visible&&mp.fillRect(s(o.position.x)-2,s(o.position.z)-2,4,4));mp.fillStyle='#f33';mp.fillRect(s(x)-3,s(z)-3,6,6);
+C.position.lerp(new T.Vector3(x+Math.sin(h)*10,6,z+Math.cos(h)*10),1-Math.exp(-dt*6));C.lookAt(x,1.5,z);R.render(S,C)});
+</script></body></html>
