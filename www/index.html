@@ -93,7 +93,7 @@ for(let k=-4;k<=4;k+=2)for(const e of[-7.5,7.5]){add(B(1,.03,2),0xeeeeee,cx+k,.0
 const feu=(axe,t)=>{const s=(t+(axe?8:0))%16;return s<6?'vert':s<8?'orange':'rouge'},teinte={vert:0x22cc55,orange:0xffaa00,rouge:0xff2222};
 let points=12,clock=0,fast=0,wrong=0,inside=false,msgEnd=0;
 function faute(n,texte){points=Math.max(0,points-n);$('pts').textContent=`Permis : ${points} points`;$('msg').textContent=`${texte} (−${n})`;msgEnd=clock+2.5;beep(200,.4);
-if(!points){$('msg').textContent='Permis retiré ! Il est rendu avec 12 points.';msgEnd=clock+4;points=12;x=3;z=20;h=0;v=0;inside=false;$('pts').textContent='Permis : 12 points'}}
+if(!points){$('msg').textContent='Permis retiré ! Il est rendu avec 12 points.';msgEnd=clock+4;points=12;x=3;z=20;h=0;v=0;inside=false;$('pts').textContent='Permis : 12 points';publicite()}}
 function code(dt){clock+=dt;lamps.forEach((m,a)=>m.color.set(teinte[feu(a,clock)]));if(clock>msgEnd)$('msg').textContent='';
 const axe=Math.abs(Math.sin(h))>.707?1:0,dir=Math.sign(axe?-Math.sin(h):-Math.cos(h))*(v<0?-1:1);
 const along=axe?x:z,across=axe?z:x,line=Math.round(across/G)*G,cross=Math.round(along/G)*G;
@@ -104,6 +104,11 @@ const side=(across-line)*(axe?dir:-dir);
 wrong=onRoad&&!atX&&Math.abs(v)>3&&side<-.8?wrong+dt:0;if(wrong>2){faute(2,'Roulez à droite !');wrong=-2}
 const next=(Math.floor(along*dir/G)+1)*G-along*dir;
 $('feu').textContent=onRoad&&next<25&&next>6?`Feu : ${feu(axe,clock)}`:'Limite : 50 km/h'}
+// Publicité plein écran aux pauses du jeu (identifiant de TEST)
+const pub=window.Capacitor?.Plugins?.AdMob,BLOC='ca-app-pub-3940256099942544/1033173712';
+const preparer=()=>pub.prepareInterstitial({adId:BLOC,isTesting:true}).catch(()=>{});
+pub?.initialize({initializeForTesting:true}).then(preparer).catch(()=>{});
+function publicite(){if(!pub)return;setTimeout(()=>{for(const k in held)held[k]=0;prise=null;v=0;pub.showInterstitial().then(preparer).catch(preparer)},1500)}
 let ac,osc,gain,master;
 function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();osc=ac.createOscillator();osc.type='sawtooth';const f=ac.createBiquadFilter();f.frequency.value=400;gain=ac.createGain();gain.gain.value=0;osc.connect(f).connect(gain).connect(ac.destination);osc.start();master=ac.destination}ac.resume()}
 function beep(f,d=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(master);o.start();o.stop(t+d)}
@@ -134,7 +139,7 @@ c.m.position.set(px,0,pz);c.m.rotation.y=c.along?-c.dir*Math.PI/2:(c.dir>0?Math.
 if(d<2.8){if(hit<0){beep(140,.2);hit=.5}const k=(2.8-d)/(d||1);const ax=x+(x-px)*k,az=z+(z-pz)*k;if(!inBlock(ax,az)){x=ax;z=az}v*=.5}}
 code(dt);
 for(const p of people){p.t=(p.t+dt*.07)%4;const pas=Math.sin(clock*7+p.cx)*.55;p.jambes[0].rotation.x=p.bras[1].rotation.x=pas;p.jambes[1].rotation.x=p.bras[0].rotation.x=-pas;const s=p.t|0,f=(p.t-s)*26-13;p.g.position.set(p.cx+[f,13,-f,-13][s],.25,p.cz+[-13,f,13,-f][s]);p.g.rotation.y=-s*Math.PI/2}
-for(const o of coins){if(!o.visible)continue;o.rotation.z+=dt*3;if(Math.hypot(o.position.x-x,o.position.z-z)<2.6){o.visible=false;got++;beep(990);$('score').textContent=got<20?`Pièces : ${got} / 20`:`Gagné en ${time.toFixed(0)} s !`}}
+for(const o of coins){if(!o.visible)continue;o.rotation.z+=dt*3;if(Math.hypot(o.position.x-x,o.position.z-z)<2.6){o.visible=false;got++;beep(990);if(got===20)publicite();$('score').textContent=got<20?`Pièces : ${got} / 20`:`Gagné en ${time.toFixed(0)} s !`}}
 if(ac){osc.frequency.setTargetAtTime(45+Math.abs(v)*4,ac.currentTime,.05);gain.gain.setTargetAtTime(.06,ac.currentTime,.1)}
 $('kmh').textContent=Math.round(Math.abs(v)*3.6)+' km/h';
 const s=a=>55+a*50/EDGE;mp.clearRect(0,0,110,110);mp.fillStyle='#fc0';coins.forEach(o=>o.visible&&mp.fillRect(s(o.position.x)-2,s(o.position.z)-2,4,4));mp.fillStyle='#f33';mp.fillRect(s(x)-3,s(z)-3,6,6);
